@@ -153,11 +153,11 @@ extension Project {
         var n = 0
         for i in circuits.indices where circuits[i].role != .dc {
             // With one line there is nothing to choose, so L1 says nothing about the phase among several
-            if old == .one { if !circuits[i].lines.isEmpty { circuits[i].lines = []; n += 1 } }
+            if old == .one { circuits[i].lines = []; n += 1 }
             else if !new.lines.isSuperset(of: circuits[i].lines) { circuits[i].lines = new == .one ? .l1 : []; n += 1 }
         }
         // A DC circuit has none, but what is written there must be possible
-        for i in circuits.indices where !new.lines.isSuperset(of: circuits[i].lines) { circuits[i].lines = [] }
+        for i in circuits.indices where circuits[i].role == .dc && (old == .one || !new.lines.isSuperset(of: circuits[i].lines)) { circuits[i].lines = [] }
         if n > 0, board.kind == .rail {
             let who = n == 1 ? "1 circuit" : "\(n) circuits"
             said += new == .one ? "\(who) had another phase and \(n == 1 ? "is" : "are") on the only one now." : old == .one ? "Choose the phase of \(who)." : "\(who) \(n == 1 ? "needs" : "need") a new phase, because L3 is gone."

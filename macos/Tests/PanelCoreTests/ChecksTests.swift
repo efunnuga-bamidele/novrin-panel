@@ -36,6 +36,7 @@ struct ChecksTests {
         #expect(after { $0.circuits[0].name = "" } == [.noName])
         #expect(after { $0.devices[2].place = nil } == [.notPlaced])
         #expect(after { $0.devices[1].rating = 5 } == [.rcdOverload])
+        #expect(after { $0.devices[1].leakage = nil } == [.noLeakage])
         #expect(after { $0.devices[0].rating = 5 } == [.mainOverload])
         #expect(after { $0.devices[2].name = "q1" } == [.doubleName])
         #expect(after { $0.delete(device: $0.devices[0].id) } == [.noMain])
@@ -62,6 +63,14 @@ struct ChecksTests {
         #expect(p.change(system: .three).contains("Choose the phase of 1 circuit") && p.circuits[0].lines == [] && rules(p).contains(.noPhase))
         p.circuits[0].lines = .l1
         #expect(rules(p).contains(.morePoles))
+    }
+    @Test func theMainSwitchHasToReachEveryLine() {
+        var p = Project()
+        for l in Lines.single { put(&p, "c", Load(100), on: l) }
+        p.add(p.newDevice(.main, poles: 1))
+        #expect(rules(p).contains(.mainLines))
+        p.change(device: p.devices.last!.id) { $0.poles = 3 }
+        #expect(!rules(p).contains(.mainLines))
     }
     @Test func cutWarningsAndTinyNumbersAreSaid() {
         var p = whole()
@@ -112,8 +121,7 @@ struct ChecksTests {
         var p = whole()
         put(&p, "Inverter", nil); p.circuits[1].role = .supply
         #expect(rules(p).contains(.noWarning))
-        p.labels.warnings = ["Electricity supply"]
-        #expect(rules(p).contains(.noWarning))
+        for w in ["Electricity supply", "Switch off the supply before any other work."] { p.labels.warnings = [w]; #expect(rules(p).contains(.noWarning)) }
         p.labels.warnings = [Labels.proposals[2]]
         #expect(!rules(p).contains(.noWarning))
         var q = p.newDevice(.main, poles: 2); q.rating = 1; p.add(q)

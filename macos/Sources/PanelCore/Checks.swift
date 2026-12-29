@@ -3,8 +3,8 @@ import Foundation
 public struct Finding: Equatable, Sendable {
     public enum Kind: Int, Comparable, Sendable { case mistake, look, know; public static func < (a: Kind, b: Kind) -> Bool { a.rawValue < b.rawValue } }
     public enum Rule: String, CaseIterable, Sendable {
-        case overload, noBreaker, notPlaced, doubleNumber, cableTooSmall, tooFewPoles, polesOnOneLine, rcdOverload, mainOverload, rcdLines
-        case noCable, noLoad, noPhase, noRating, noNumber, noName, noVoltage, noRCD, uneven, oddVoltages, noMain, full, longText, doubleName, noWarning
+        case overload, noBreaker, notPlaced, doubleNumber, cableTooSmall, tooFewPoles, polesOnOneLine, rcdOverload, mainOverload, rcdLines, mainLines
+        case noCable, noLoad, noPhase, noRating, noNumber, noName, noVoltage, noRCD, noLeakage, uneven, oddVoltages, noMain, full, longText, doubleName, noWarning
         case morePoles, cableNotCompared, notSummed, severalMains, spareBreaker, idleRCD
     }
     /// What to show when it is clicked.
@@ -82,6 +82,7 @@ public enum Checks {
             let key = d.name.trimmingCharacters(in: .whitespaces).lowercased()
             if !key.isEmpty { if names[key] != nil { add(.doubleName, .look, here, "Two devices have the name \(d.name).") } else { names[key] = d } }
             if d.kind == .breaker || d.kind == .rcbo, !fed.contains(d.id) { add(.spareBreaker, .know, here, "\(t) has no circuit.") }
+            if d.kind.hasLeakage, d.leakage == nil { add(.noLeakage, .look, here, "\(t) has no leakage current. Type the mA that stand on it.") }
             if d.kind == .rcd {
                 let behind = p.circuits(behindRCD: d.id), sums = Sums(p, behind)
                 if behind.isEmpty { add(.idleRCD, .know, here, "\(t) protects no circuit.") }
@@ -102,6 +103,8 @@ public enum Checks {
         if !p.devices.isEmpty || !p.circuits.isEmpty {
             if mains.isEmpty { add(.noMain, .look, .board, "The board has no main switch.") }
             else if mains.count == 1 {
+                let used = p.circuits.filter { $0.role != .dc }.reduce(into: Lines()) { $0.formUnion(p.lines($1)) }
+                if used.count > mains[0].poles { add(.mainLines, .mistake, .device(mains[0].id), "\(p.title(mains[0])) has \(mains[0].poles == 1 ? "1 pole" : "\(mains[0].poles) poles"), but the circuits are on \(p.supply.name(used)). It cannot switch all of them off.") }
                 if let r = mains[0].rating { if over(sums.highest, r) { add(.mainOverload, .mistake, .device(mains[0].id), "All loads together take \(Numbers.amps(sums.highest)) in one phase, more than the \(Numbers.plain(r)) A of \(p.title(mains[0])).") }; notSummed(sums, .device(mains[0].id), p.title(mains[0])) }
                 else { add(.noRating, .look, .device(mains[0].id), "\(p.title(mains[0])) has no rating, so the loads cannot be compared with it.") }
             } else { add(.severalMains, .know, .board, "There are \(mains.count) main switches. The app cannot tell which loads are behind which, so none was compared with the loads.") }
@@ -127,7 +130,7 @@ public enum Checks {
     /// “Electricity supply” alone does not say that there are several.
     private static func isAboutSeveral(_ text: String) -> Bool {
         let w = text.lowercased()
-        return (w.contains("suppl") || w.contains("source")) && ["more than one", "two ", "second", "several", "both", "another", "other ", "dual", "multiple", "solar", "battery", "inverter", "generator"].contains(where: w.contains)
+        return (w.contains("suppl") || w.contains("source")) && ["more than one", "two ", "second", "several", "both", "other suppl", "other source", "dual", "multiple", "solar", "battery", "inverter", "generator"].contains(where: w.contains)
     }
     /// What stands above the list. It never sounds like “all right” while something was not compared.
     public static func summary(_ all: [Finding]) -> String {

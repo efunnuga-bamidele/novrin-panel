@@ -62,6 +62,13 @@ struct EditTests {
         let r = p.devices.first { $0.kind == .rcd }!.id
         #expect(p.change(device: r) { $0.kind = .surge }.contains("no RCD now") && p.problem == nil)
     }
+    @Test func fromOnePhaseToThreeEveryPhaseIsChosenAgain() {
+        var p = Project()
+        p.supply.system = .one
+        for _ in 0..<3 { p.add(p.newDevice(.breaker)) }
+        p.circuits[0].lines = .l1; p.circuits[1].lines = .l1; p.circuits[1].role = .dc
+        #expect(p.change(system: .three).contains("phase of 2 circuits") && p.circuits.allSatisfy { $0.lines.isEmpty })
+    }
     @Test func smallerBoardAndOtherSupply() {
         var p = Template.workshop.project
         let n = p.devices.count

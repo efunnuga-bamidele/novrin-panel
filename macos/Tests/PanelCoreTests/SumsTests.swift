@@ -69,6 +69,9 @@ struct SumsTests {
         var p = Template.american.project
         put(&p, "x", Load(100))
         p.devices[0].place = nil
+        p.supply.system = .one
+        #expect(Sums(p).withoutPhase.count == 1)
+        p.supply.system = .two
         #expect(Sums(p).withoutPhase.count == 1 && p.number(p.circuits[0]).isEmpty && rules(p).contains(.notPlaced))
     }
 

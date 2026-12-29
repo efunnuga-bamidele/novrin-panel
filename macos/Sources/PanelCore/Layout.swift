@@ -113,7 +113,6 @@ extension Project {
         guard board.kind == .spaces else { return supply.system == .one ? .l1 : c.lines }
         guard let d = device(c.breaker) else { return supply.system == .one ? .l1 : [] }
         let used = spaces(d).prefix(d.poles).map(line(ofSpace:))
-        if used.isEmpty { return supply.system == .one && d.poles == 1 ? .l1 : [] }
         let all = used.reduce(into: Lines()) { $0.formUnion($1) }
         // Two poles on one line make no circuit
         return used.count == d.poles && all.count == used.count ? all : []

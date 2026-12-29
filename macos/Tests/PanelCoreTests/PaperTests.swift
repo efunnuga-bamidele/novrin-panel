@@ -28,6 +28,8 @@ struct PaperTests {
         put(&p, "Dryer", nil, poles: 2, space: 2); put(&p, "Light", nil, space: 1)
         let s = Labels.strips(p)
         #expect(s.map { $0.length }.allSatisfy { near($0, 12 * 25.4) } && s[1].fields[0].number == "2,4" && near(s[1].fields[0].length, 50.8) && s[1].fields[1].number == "6" && s[0].fields[0].text == "Light")
+        p.add(p.newDevice(.main, poles: 2))
+        #expect(p.devices.last?.place == .main && Labels.strips(p).last?.fields.map(\.device) == [p.devices.last?.id])
     }
     /// Draws the page as large as a printer would and measures the strip's edges and the ruler.
     @Test func trueSizeOnThePage() throws {

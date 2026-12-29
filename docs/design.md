@@ -68,9 +68,9 @@ U is typed twice: line to neutral (Uₙ) and line to line (Uₗ). The load is ty
 | The breaker's rating is more than the cable's allowed current (typed by the user) | mistake |
 | The breaker has fewer poles than the circuit has lines; three poles in a board with two lines | mistake |
 | Loads behind an RCD, or behind the only main switch, are more than its rating | mistake |
-| Circuits of different lines behind a 2-pole RCD | mistake |
+| Circuits of different lines behind a 2-pole RCD; circuits on more lines than the only main switch has poles | mistake |
 | No cable size, no load, no phase, no rating, no number, no name, DC load without voltage | look |
-| No RCD or RCBO for a load circuit | look |
+| No RCD or RCBO for a load circuit; an RCD or RCBO without its leakage current | look |
 | Phases unevenly loaded, over the typed limit | look |
 | The two voltages do not fit together (√3 for three phases, 2 for two lines, more than 5 % off) | look |
 | A breaker with three or four poles on a rail whose circuit has fewer than three phases | look |
@@ -84,7 +84,7 @@ What cannot be checked is always a finding of its own, so an empty list never hi
 
 ## Labels
 
-- **Device strips:** one strip for each row, every field exactly as wide as its device: modules × module width. The module width for labels is typed (17 to 18.5 mm, starts at 18), because many makers' devices are a little narrower and the difference adds up. Free space is an empty field. A row longer than the paper is cut between two devices. For an American board: fields of 25.4 mm height, one column for each side.
+- **Device strips:** one strip for each row, every field exactly as wide as its device: modules × module width. The module width for labels is typed (17 to 18.5 mm, starts at 18), because many makers' devices are a little narrower and the difference adds up. Free space is an empty field. A row longer than the paper is cut between two devices. For an American board: fields of 25.4 mm height, one column for each side, and one field for a main breaker above them.
 - **Circuit list for the door:** number, name, room, breaker, RCD, phase, for every circuit, also those without a breaker.
 - **Warning labels:** the app's own words, or the user's, in a typed size.
 - Every label page has a 100 mm ruler along and a 50 mm ruler down. Label pages are printed without scaling.

@@ -47,6 +47,8 @@ public enum Labels {
                 return Piece(title: "Row \(row + 1)", fields: all)
             }
         }
+        // A main breaker above the columns has a label of its own
+        let main = p.devices.filter { $0.place == .main }.map { Piece(title: "Main breaker", fields: [field($0, Picture.space)]) }
         return [1, 2].map { side in
             var all: [Field] = [], s = side
             while s <= p.board.spaces {
@@ -54,7 +56,7 @@ public enum Labels {
                 else { all.append(Field(length: Picture.space, device: nil, number: "\(s)", text: "")); s += 2 }
             }
             return Piece(title: side == 1 ? "Left side" : "Right side", fields: all)
-        }
+        } + main
     }
     /// Cut between two fields where the paper ends.
     public static func pieces(_ p: Project, longest: Double) -> [Piece] {

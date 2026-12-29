@@ -71,7 +71,8 @@ import PanelCore
     /// The only way the project changes. Changes with the same `key` one after another are one step for undo.
     /// What `problem` does not allow is refused, and the user is told.
     @discardableResult func perform(_ title: String, key: String? = nil, _ change: (inout Project) -> String) -> Bool {
-        var new = project
+        // While typing goes on, each key press counts from how it was before: “2” on the way to “24” must not leave its marks
+        var new = key != nil && key == lastKey ? undos.last?.project ?? project : project
         let words = change(&new)
         guard new != project else { if !words.isEmpty { said = words }; return true }
         if let p = new.problem { said = "Not changed. \(p)"; return false }
@@ -160,6 +161,7 @@ import PanelCore
         }
     }
     var mistakes: Int { findings.filter { $0.kind == .mistake }.count }
+    var notes: Int { findings.count - mistakes - looks }
     var looks: Int { findings.filter { $0.kind == .look }.count }
     /// Devices with a mistake, their own or that of their circuit.
     var bad: Set<Int> {

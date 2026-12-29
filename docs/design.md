@@ -23,8 +23,8 @@ Widths, the pitch of rails and spaces are to scale. The height of a device (85 m
 - Rating, curve and poles belong to the breaker, and are kept only there. The table shows and changes the breaker's values.
 - A breaker has at most one circuit. A circuit may have no breaker; the checks say so.
 - Deleting a breaker keeps its circuit. Deleting a circuit in the table takes its breaker along, and the app says so. Both can be undone.
-- In an American board the number and the phase of a circuit follow from the space of its breaker: rows take L1, L2 (L3) in turn. They cannot be typed there. Without a place there is neither.
-- On a DIN rail the user chooses the phase, because it depends on the busbar.
+- In an American board the number and the phase of a circuit follow from the space of its breaker: rows take L1, L2 (L3) in turn. They cannot be typed there. Without a place there is neither. An own device takes at least one space for each pole.
+- On a DIN rail the user chooses the phase, because it depends on the busbar. When the supply changes from one phase to more, every phase must be chosen again; nothing is guessed.
 
 **Must always hold** (`Project.problem`): every device inside the board and on no other; ids used once; each reference points at something that is there and is of the right kind; one circuit for a breaker; all numbers finite and in range. Every edit and every file goes through this one test. An edit that breaks it is refused, and the project stays as it was.
 
@@ -55,7 +55,7 @@ U is typed twice: line to neutral (Uₙ) and line to line (Uₗ). The load is ty
 2. Three phases, 230/400 V: 11 kW, pf 1 → 11000 / (1.7320508 · 400) = 15.877 A in each line. With 2300 W on L1 and 1150 W on L2: 25.877, 20.877, 15.877 A. Unevenness 10 / 25.877 = 38.6 %.
 3. American, 120/240 V: 4800 W between two lines → 20 A in both. 1200 W on L1 → 10 A. L1 30 A, L2 20 A, 6000 W.
 
-**Spreading circuits.** Units are single-line load circuits. Circuits behind one 2-pole RCD move together, since they share its line. From the plan as it is, the app takes the single change or swap that evens out the lines most (the smallest sum of squares of the line currents), again and again, until none helps by at least a thousandth. No step raises the highest line or lowers the lowest one. In an American board a change is two one-pole breakers changing places, or one going to a free space. The app shows the list of changes with before and after; nothing changes until the user accepts, and it is one step for undo. Which phase a breaker gets in a real DIN board depends on its busbar.
+**Spreading circuits.** Units are single-line load circuits. Circuits behind one 2-pole RCD move together, since they share its line. From the plan as it is, the app takes the single change or swap that evens out the lines most (the smallest sum of squares of the line currents), again and again, until none helps by at least a thousandth. No step raises the highest line or lowers the lowest one. An RCD never gets more than its rating by the offer; if it would, the circuits behind it stay where they are. In an American board a change is two one-pole breakers changing places, or one going to a free space. The app shows the list of changes with before and after; nothing changes until the user accepts, and it is one step for undo. Which phase a breaker gets in a real DIN board depends on its busbar.
 
 ## Checks
 
@@ -73,11 +73,12 @@ U is typed twice: line to neutral (Uₙ) and line to line (Uₗ). The load is ty
 | No RCD or RCBO for a load circuit | look |
 | Phases unevenly loaded, over the typed limit | look |
 | The two voltages do not fit together (√3 for three phases, 2 for two lines, more than 5 % off) | look |
-| No main switch; no free space left; a text that does not fit on its label; two devices with one name | look |
+| A breaker with three or four poles on a rail whose circuit has fewer than three phases | look |
+| No main switch; no free space left; a text or warning that does not fit on its label, or a number too long to read there; two devices with one name | look |
 | A supply circuit, or a second main switch, without a warning label that mentions a second supply | look |
-| Cable not compared with its breaker, because no allowed current was typed; more than one main switch, so none was compared with the load; breaker without a circuit; RCD that protects nothing | to know |
+| Cable not compared with its breaker, because no allowed current was typed; more than one main switch, so none was compared with the load; supply and DC circuits left out when an RCD or the main switch was compared; breaker without a circuit; RCD that protects nothing | to know |
 
-What cannot be checked is always a finding of its own, so an empty list never hides a gap. An empty list says "Nothing found by these checks", never "all right".
+What cannot be checked is always a finding of its own, so an empty list never hides a gap. An empty list says "Nothing found by these checks", never "all right". With one entry "to know" the heading counts it and does not say that nothing was found.
 
 **Cable against breaker.** There is no built-in table. The user types the allowed current for a cable size once for the project, or for one circuit. The value must be for the way the cable is laid. A cable with neither is reported as not compared.
 
@@ -116,6 +117,7 @@ What cannot be checked is always a finding of its own, so an empty list never hi
 - `kind` of a device: `main`, `breaker`, `rcd`, `rcbo`, `surge`, `contactor`, `relay`, `meter`, `terminal`, `blank`, `own`.
 - `rows`, `modules`, `pitch`, `spaces` and `main` of the board are all written, whatever its kind, so that changing the kind and back loses nothing.
 - What is left out is empty, not zero.
+- Numbers have at most 15 digits. The JSON reader of macOS changes some longer ones.
 
 **Reading is strict.** A higher version, an unknown word, a wrong value, an overlap: the file is not opened and not touched, and the message says what and where. Limits: 8 MB, 1,500 devices, 1,000 circuits, 300 characters for a text (2,000 for notes), 20 rows of 60 modules, 84 spaces.
 
@@ -127,7 +129,8 @@ The same as Novrin Schematic:
 2. The old file is compared with what the app last read or wrote. If something else changed it, nothing is saved over it until the user chooses.
 3. A project with a file is saved 2 seconds after a change, at the latest 5 seconds after the first one. Without a file, or when it cannot be written, it is kept in the app's own folder in the same rhythm and comes back after a crash.
 4. Quitting saves first; when that fails it says so and stays open.
-5. Undo for every change, 200 steps. A field gives its value with every key press, so nothing typed can get lost.
+5. Undo for every change, 200 steps. A field gives its value with every key press, so nothing typed can get lost. Each key press counts from the project as it was before typing: "2" on the way to "24" leaves no marks.
+6. A window whose file was deleted asks before it closes.
 
 ## Paper and lists
 

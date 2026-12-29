@@ -87,6 +87,8 @@ import PanelCore
         timer?.cancel()
         first = nil
         let d = model.project, n = revision
+        // Without its file, what is in the window is the only copy
+        if !hasUnsaved, !disk.queue.sync(execute: { disk.isThere }) { hasUnsaved = true }
         guard hasUnsaved || problem != nil else { return true }
         asked += 1
         done(disk.queue.sync { disk.save(d) }, n, asked, toFile: true)
@@ -135,6 +137,7 @@ import PanelCore
         private let recovery: Recovery?, slot: String
         init(url: URL?, stamp: Store.Stamp?, recovery: Recovery?, slot: String) { self.url = url; self.stamp = stamp; self.recovery = recovery; self.slot = slot }
 
+        var isThere: Bool { url.map { FileManager.default.fileExists(atPath: $0.path) } ?? true }
         func save(_ d: Project) -> Result {
             guard let url, let old = stamp else { return keep(d, because: nil) }
             do throws(Trouble) {

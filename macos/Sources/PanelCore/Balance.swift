@@ -14,8 +14,19 @@ public struct Balance: Equatable, Sendable {
     public init?(_ p: Project) {
         let sums = Sums(p)
         guard let uneven = sums.unevenness, uneven > 0 else { return nil }
-        var q = p
-        if p.board.kind == .rail { Self.spreadLines(&q, sums) } else { Self.swapSpaces(&q, sums) }
+        var q = p, fixed = Set<Int>()
+        while true {
+            q = p
+            if p.board.kind == .rail { Self.spreadLines(&q, sums, fixed) } else { Self.swapSpaces(&q, sums, fixed) }
+            // An RCD must not get more than its rating by this; then the circuits behind it stay where they are
+            let worse = p.devices.filter { d in
+                guard d.kind == .rcd, let r = d.rating, !fixed.contains(d.id) else { return false }
+                let now = Sums(q, q.circuits(behindRCD: d.id)).highest
+                return now > r * (1 + 1e-9) && now > Sums(p, p.circuits(behindRCD: d.id)).highest * (1 + 1e-9)
+            }
+            if worse.isEmpty { break }
+            fixed.formUnion(worse.map(\.id))
+        }
         let new = Sums(q)
         // Each step brings two lines nearer to each other, so the highest is never higher and the lowest never lower
         guard let after = new.unevenness, q != p, after <= uneven + 1e-9, q.problem == nil else { return nil }
@@ -41,10 +52,10 @@ public struct Balance: Equatable, Sendable {
 
     private static func amps(_ p: Project, _ c: Circuit) -> Double { c.role == .load ? (p.load(c).amps ?? 0) * (c.diversity ?? p.supply.diversity) : 0 }
 
-    private static func spreadLines(_ p: inout Project, _ sums: Sums) {
+    private static func spreadLines(_ p: inout Project, _ sums: Sums, _ fixed: Set<Int>) {
         let twoPole = Set(p.devices.filter { $0.kind == .rcd && $0.poles <= 2 }.map(\.id))
         var units: [Unit] = [], groups: [Int: [Circuit]] = [:]
-        for c in p.circuits {
+        for c in p.circuits where !(c.rcd.map(fixed.contains) ?? false) {
             if let r = c.rcd, twoPole.contains(r) { groups[r, default: []].append(c); continue }
             guard c.role == .load, c.lines.count == 1, amps(p, c) > 0 else { continue }
             units.append(Unit(amps: amps(p, c), line: c.lines.numbers[0], circuits: [c.id]))
@@ -81,10 +92,10 @@ public struct Balance: Equatable, Sendable {
         }
     }
 
-    private static func swapSpaces(_ p: inout Project, _ sums: Sums) {
+    private static func swapSpaces(_ p: inout Project, _ sums: Sums, _ fixed: Set<Int>) {
         let twoPole = Set(p.devices.filter { $0.kind == .rcd && $0.poles <= 2 }.map(\.id))
         var units: [Unit] = []
-        for c in p.circuits where c.role == .load && !(c.rcd.map(twoPole.contains) ?? false) {
+        for c in p.circuits where c.role == .load && !(c.rcd.map { twoPole.contains($0) || fixed.contains($0) } ?? false) {
             guard let d = p.device(c.breaker), p.size(d) == 1, case .space(let s)? = d.place, amps(p, c) > 0 else { continue }
             units.append(Unit(amps: amps(p, c), line: p.line(ofSpace: s).numbers[0], circuits: [d.id], space: s))
         }

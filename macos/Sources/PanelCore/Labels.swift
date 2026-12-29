@@ -101,6 +101,23 @@ public enum Labels {
             return fit(f, r, vertical: vertical).text.isCut ? (id, f.text) : nil
         }
     }
+    /// Devices whose number is smaller than the smallest letters, because it is long.
+    public static func tooSmall(_ p: Project) -> [(Int, String)] {
+        let vertical = p.board.kind == .spaces
+        return strips(p).flatMap(\.fields).compactMap { f in
+            guard let id = f.device, !f.number.isEmpty else { return nil }
+            let r = vertical ? CGRect(x: 0, y: 0, width: p.labels.spaceWidth, height: f.length) : CGRect(x: 0, y: 0, width: f.length, height: p.labels.height)
+            let n = fit(f, r, vertical: vertical).number
+            return n.isCut || n.size < smallest - 1e-9 ? (id, f.number) : nil
+        }
+    }
+    /// The words of a warning label beside its sign.
+    static func warningBox(_ r: CGRect) -> CGRect { let s = min(r.height - 8, r.width * 0.28); return CGRect(x: r.minX + 4 + s + 4, y: r.minY + 3, width: r.width - s - 12, height: r.height - 6) }
+    static let warningSizes = (largest: 8.0, smallest: 1.6)
+    public static func isCut(warning text: String, _ l: LabelSettings) -> Bool {
+        let b = warningBox(CGRect(x: 0, y: 0, width: l.warningWidth, height: l.warningHeight))
+        return Letters.shared.fit(text, width: b.width, height: b.height, largest: warningSizes.largest, smallest: warningSizes.smallest, bold: true).isCut
+    }
     /// Draws one strip from `at`, unit millimetres, y downwards.
     static func draw(_ piece: Piece, at: CGPoint, width: Double, vertical: Bool, in c: CGContext) {
         let ink = Look.paper.ink

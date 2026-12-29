@@ -107,9 +107,13 @@ extension Project {
         }
         if d.kind != old.kind {
             if !d.kind.feedsCircuit, let c = circuits.firstIndex(where: { $0.breaker == id }) { circuits[c].breaker = nil; said += " \(title(circuits[c])) has no breaker now." }
-            if d.kind != .rcd { for c in circuits.indices where circuits[c].rcd == id { circuits[c].rcd = nil } }
+            let behind = circuits(behindRCD: id).count
+            if d.kind != .rcd, behind > 0 {
+                said += " \(behind == 1 ? "1 circuit has" : "\(behind) circuits have") no RCD now."
+                for c in circuits.indices where circuits[c].rcd == id { circuits[c].rcd = nil }
+            }
         }
-        return said
+        return said.trimmingCharacters(in: .whitespaces)
     }
     /// Changes the board and finds a place for everything that no longer has one.
     @discardableResult public mutating func change(board change: (inout Board) -> Void) -> String {
@@ -138,7 +142,7 @@ extension Project {
     }
     @discardableResult public mutating func change(system new: Supply.System) -> String {
         guard new != supply.system else { return "" }
-        let volts = (supply.lineToNeutral, supply.lineToLine)
+        let old = supply.system, volts = (supply.lineToNeutral, supply.lineToLine)
         supply.system = new
         switch new {
         case .one: break
@@ -147,12 +151,17 @@ extension Project {
         }
         var said = volts == (supply.lineToNeutral, supply.lineToLine) ? "" : "The voltages are now \(Numbers.plain(supply.lineToNeutral)) V and \(Numbers.plain(supply.lineToLine)) V. Change them if yours are others. "
         var n = 0
-        for i in circuits.indices where !new.lines.isSuperset(of: circuits[i].lines) {
-            // With one line there is nothing to choose
-            circuits[i].lines = new == .one ? .l1 : []
-            if new != .one { n += 1 }
+        for i in circuits.indices where circuits[i].role != .dc {
+            // With one line there is nothing to choose, so L1 says nothing about the phase among several
+            if old == .one { if !circuits[i].lines.isEmpty { circuits[i].lines = []; n += 1 } }
+            else if !new.lines.isSuperset(of: circuits[i].lines) { circuits[i].lines = new == .one ? .l1 : []; n += 1 }
         }
-        if n > 0, board.kind == .rail { said += "\(n == 1 ? "1 circuit needs" : "\(n) circuits need") a new phase, because L3 is gone." }
+        // A DC circuit has none, but what is written there must be possible
+        for i in circuits.indices where !new.lines.isSuperset(of: circuits[i].lines) { circuits[i].lines = [] }
+        if n > 0, board.kind == .rail {
+            let who = n == 1 ? "1 circuit" : "\(n) circuits"
+            said += new == .one ? "\(who) had another phase and \(n == 1 ? "is" : "are") on the only one now." : old == .one ? "Choose the phase of \(who)." : "\(who) \(n == 1 ? "needs" : "need") a new phase, because L3 is gone."
+        }
         return said.trimmingCharacters(in: .whitespaces)
     }
     /// Pushes everything in a row to the left.

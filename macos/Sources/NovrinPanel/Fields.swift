@@ -194,7 +194,7 @@ struct IconButton: View {
     var room: some View { TextEntry(title: "Room", text: circuit.room, inTable: inTable) { t in model.change(id, "Room", key: "room", circuit: { $0.room = t }) } }
     var notes: some View { TextEntry(title: "Notes", text: circuit.notes, lines: inTable ? 1...1 : 2...6, inTable: inTable) { t in model.change(id, "Notes", key: "notes", circuit: { $0.notes = t }) } }
     var cable: some View {
-        ValueEntry(title: "Cable size", value: circuit.cable, hint: inTable ? "" : p.supply.system == .two ? "12 AWG" : "mm²", inTable: inTable, show: { CableSize.shown($0) }, read: { CableSize.read($0, american: model.project.supply.system == .two) },
+        ValueEntry(title: "Cable size", value: circuit.cable, hint: inTable ? "" : p.usesGauge ? "12 AWG" : "mm²", inTable: inTable, show: { CableSize.shown($0) }, read: { CableSize.read($0, american: model.project.usesGauge) },
                    set: { v in model.change(id, "Cable size", key: "cable", circuit: { $0.cable = v }) }, tell: tell)
     }
     var load: some View {

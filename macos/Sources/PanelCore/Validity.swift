@@ -31,7 +31,7 @@ extension Project {
         if circuits.count > Self.mostCircuits { return "More than \(Self.mostCircuits) circuits are not possible." }
         var ids = Set<Int>(), taken = Set<Cell>(), byID: [Int: Device] = [:]
         for d in devices {
-            guard d.id > 0, d.id <= 1_000_000_000, ids.insert(d.id).inserted else { return "Two things have the same id \(d.id)." }
+            guard d.id > 0, d.id <= Self.largestID, ids.insert(d.id).inserted else { return "Two things have the same id \(d.id)." }
             byID[d.id] = d
             let title = "Device “\(d.name.isEmpty ? d.kind.title : String(d.name.prefix(40)))”"
             if !(1...4).contains(d.poles) || !Device.widthRange.contains(d.width) { return "\(title) has a size that is not possible." }
@@ -46,7 +46,7 @@ extension Project {
         // Circuits
         var fed = Set<Int>()
         for c in circuits {
-            guard c.id > 0, c.id <= 1_000_000_000, ids.insert(c.id).inserted else { return "Two things have the same id \(c.id)." }
+            guard c.id > 0, c.id <= Self.largestID, ids.insert(c.id).inserted else { return "Two things have the same id \(c.id)." }
             let title = "Circuit “\((c.number.isEmpty ? c.name : c.number).prefix(40))”"
             if badText(c.number) || badText(c.name) || badText(c.room) || badText(c.cableType) || badText(c.notes, Texts.longestNote) { return "\(title) has a text that is too long or has hidden characters." }
             if let b = c.breaker {

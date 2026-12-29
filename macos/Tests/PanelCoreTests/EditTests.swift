@@ -57,6 +57,11 @@ struct EditTests {
         #expect(p.problem == nil && p.devices.count == before.devices.count)
         for (i, c) in p.circuits.enumerated() where !lines[i].isEmpty { #expect(c.lines == lines[i] && c.number == numbers[i]) }
     }
+    @Test func anRCDThatBecomesSomethingElseIsSaid() {
+        var p = Template.flat.project
+        let r = p.devices.first { $0.kind == .rcd }!.id
+        #expect(p.change(device: r) { $0.kind = .surge }.contains("no RCD now") && p.problem == nil)
+    }
     @Test func smallerBoardAndOtherSupply() {
         var p = Template.workshop.project
         let n = p.devices.count
@@ -115,7 +120,7 @@ struct EditTests {
                 #expect(names.isSubset(of: now), "seed \(seed), step \(step): a circuit was lost")
                 names = now
                 count += 1
-                if step % 40 == 0 { #expect(try FileFormat.read(FileFormat.write(p)) == p); _ = Checks.run(p); _ = Sums(p) }
+                if step % 40 == 0 { #expect(try FileFormat.same(FileFormat.read(FileFormat.write(p)), p)); _ = Checks.run(p); _ = Sums(p) }
             }
             #expect(count == 400)
         }

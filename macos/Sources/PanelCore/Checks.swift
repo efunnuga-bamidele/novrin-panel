@@ -5,7 +5,7 @@ public struct Finding: Equatable, Sendable {
     public enum Rule: String, CaseIterable, Sendable {
         case overload, noBreaker, notPlaced, doubleNumber, cableTooSmall, tooFewPoles, polesOnOneLine, rcdOverload, mainOverload, rcdLines
         case noCable, noLoad, noPhase, noRating, noNumber, noName, noVoltage, noRCD, uneven, oddVoltages, noMain, full, longText, doubleName, noWarning
-        case cableNotCompared, severalMains, spareBreaker, idleRCD
+        case morePoles, cableNotCompared, notSummed, severalMains, spareBreaker, idleRCD
     }
     /// What to show when it is clicked.
     public enum Target: Equatable, Sendable { case circuit(Int), device(Int), board, loads, labels }
@@ -46,25 +46,30 @@ public enum Checks {
             }
             if c.role != .dc, lines.isEmpty {
                 if let d, isPlaced, american, d.poles > p.supply.system.lines.count {
-                    add(.polesOnOneLine, .mistake, here, "\(t) has a breaker with \(d.poles) poles, but the supply has only \(p.supply.system.lines.count == 1 ? "one line" : "two lines"). Its current is not worked out.")
+                    add(.polesOnOneLine, .mistake, here, "\(t) has a breaker with \(d.poles) poles, but the supply has only \(["one line", "two lines", "three lines"][p.supply.system.lines.count - 1]). Its current is not worked out.")
                 } else if !(american && d != nil && !isPlaced) { add(.noPhase, .look, here, "\(t) has no phase, so it is not in the sums and its current is not known.") }
             }
             if let d {
                 if let rating = d.rating {
                     if let amps = l.amps, over(amps, rating) { add(.overload, .mistake, here, "\(t) takes \(Numbers.amps(amps)), more than its breaker of \(Numbers.plain(rating)) A.") }
-                    if let cable = c.cable {
-                        if let allowed = c.allowed ?? limits[cable] {
-                            if over(rating, allowed) { add(.cableTooSmall, .mistake, here, "\(t): the breaker of \(Numbers.plain(rating)) A is more than the \(Numbers.plain(allowed)) A you allow for its cable of \(CableSize.shown(cable)).") }
-                        } else { notCompared[cable, default: []].append(c) }
-                    }
+                    if let allowed = c.allowed ?? c.cable.flatMap({ limits[$0] }) {
+                        if over(rating, allowed) { add(.cableTooSmall, .mistake, here, "\(t): the breaker of \(Numbers.plain(rating)) A is more than the \(Numbers.plain(allowed)) A you allow for its cable\(c.cable.map { " of " + CableSize.shown($0) } ?? "").") }
+                    } else if let cable = c.cable { notCompared[cable, default: []].append(c) }
                 } else { add(.noRating, .look, .device(d.id), "\(t): the breaker \(d.name.isEmpty ? "" : d.name + " ")has no rating, so nothing can be compared with it.") }
                 if !american, c.role != .dc, lines.count > d.poles { add(.tooFewPoles, .mistake, here, "\(t) has \(lines.count) phases, but its breaker has only \(d.poles == 1 ? "1 pole" : "\(d.poles) poles").") }
+                if !american, c.role != .dc, d.poles >= 3, !lines.isEmpty, lines.count < 3 { add(.morePoles, .look, here, "\(t) has a breaker with \(d.poles) poles, but only \(lines.count == 1 ? "1 phase" : "2 phases"). If it uses three phases, the sums are wrong.") }
             }
             if c.cable == nil { add(.noCable, .look, here, "\(t) has no cable size.") }
             if c.role == .load, c.rcd == nil, d?.kind != .rcbo { add(.noRCD, .look, here, "\(t) has no RCD and no RCBO. Many rules ask for one on most circuits.") }
         }
         for (size, cs) in notCompared.sorted(by: { $0.key.compare($1.key, options: .numeric) == .orderedAscending }) {
             add(.cableNotCompared, .know, .circuit(cs[0].id), "Cable \(CableSize.shown(size)) was not compared with \(cs.count == 1 ? "the breaker of \(lowered(p.title(cs[0])))" : "the breakers of \(cs.count) circuits"), because you typed no allowed current for it.")
+        }
+
+        /// Supplies and DC circuits are in no sum, so nothing is known about them
+        func notSummed(_ s: Sums, _ here: Finding.Target, _ t: String) {
+            let n = s.supplies.count + s.dc.count
+            if n > 0 { add(.notSummed, .know, here, "\(n == 1 ? "1 supply or DC circuit" : "\(n) supply or DC circuits") \(n == 1 ? "was" : "were") left out when the loads were compared with \(t).") }
         }
 
         // Devices
@@ -82,6 +87,7 @@ public enum Checks {
                 if behind.isEmpty { add(.idleRCD, .know, here, "\(t) protects no circuit.") }
                 if let r = d.rating {
                     if over(sums.highest, r) { add(.rcdOverload, .mistake, here, "The circuits behind \(t) take \(Numbers.amps(sums.highest)), more than its \(Numbers.plain(r)) A.") }
+                    notSummed(sums, here, t)
                 } else { add(.noRating, .look, here, "\(t) has no rating, so the loads behind it cannot be compared with it.") }
                 if d.poles <= 2 {
                     let sets = Set(behind.map(p.lines).filter { !$0.isEmpty })
@@ -96,7 +102,7 @@ public enum Checks {
         if !p.devices.isEmpty || !p.circuits.isEmpty {
             if mains.isEmpty { add(.noMain, .look, .board, "The board has no main switch.") }
             else if mains.count == 1 {
-                if let r = mains[0].rating { if over(sums.highest, r) { add(.mainOverload, .mistake, .device(mains[0].id), "All loads together take \(Numbers.amps(sums.highest)) in one phase, more than the \(Numbers.plain(r)) A of \(p.title(mains[0])).") } }
+                if let r = mains[0].rating { if over(sums.highest, r) { add(.mainOverload, .mistake, .device(mains[0].id), "All loads together take \(Numbers.amps(sums.highest)) in one phase, more than the \(Numbers.plain(r)) A of \(p.title(mains[0])).") }; notSummed(sums, .device(mains[0].id), p.title(mains[0])) }
                 else { add(.noRating, .look, .device(mains[0].id), "\(p.title(mains[0])) has no rating, so the loads cannot be compared with it.") }
             } else { add(.severalMains, .know, .board, "There are \(mains.count) main switches. The app cannot tell which loads are behind which, so none was compared with the loads.") }
             if p.room.free == 0 { add(.full, .look, .board, "The board has no free space left.") }
@@ -109,11 +115,26 @@ public enum Checks {
             if abs(p.supply.lineToLine - should) > 0.05 * should { add(.oddVoltages, .look, .board, "The two voltages do not fit together: with \(Numbers.plain(p.supply.lineToNeutral)) V to neutral, \(Numbers.plain(should.rounded())) V between lines would be usual.") }
         }
         let sources = p.circuits.filter { $0.role == .supply }.count
-        if sources > 0 || mains.count > 1, !p.labels.warnings.contains(where: { let w = $0.lowercased(); return w.contains("suppl") || w.contains("source") }) {
+        if sources > 0 || mains.count > 1, !p.labels.warnings.contains(where: isAboutSeveral) {
             add(.noWarning, .look, .labels, "The board seems to have more than one supply, but no warning label says so.")
         }
-        for (id, name) in Labels.tooLong(p) { add(.longText, .look, .device(id), "“\(name.prefix(60))” does not fit on its label and is cut there.") }
+        func short(_ s: String) -> String { s.count > 60 ? s.prefix(60) + "…" : s }
+        for (id, name) in Labels.tooLong(p) { add(.longText, .look, .device(id), "“\(short(name))” does not fit on its label and is cut there.") }
+        for (id, number) in Labels.tooSmall(p) { add(.longText, .look, .device(id), "The number \(short(number)) is so long that its label can hardly be read.") }
+        for w in p.labels.warnings where Labels.isCut(warning: w, p.labels) { add(.longText, .look, .labels, "The warning “\(short(w))” does not fit on its label and is cut there.") }
         return all.enumerated().sorted { ($0.element.kind, $0.offset) < ($1.element.kind, $1.offset) }.map(\.element)
+    }
+    /// “Electricity supply” alone does not say that there are several.
+    private static func isAboutSeveral(_ text: String) -> Bool {
+        let w = text.lowercased()
+        return (w.contains("suppl") || w.contains("source")) && ["more than one", "two ", "second", "several", "both", "another", "other ", "dual", "multiple", "solar", "battery", "inverter", "generator"].contains(where: w.contains)
+    }
+    /// What stands above the list. It never sounds like “all right” while something was not compared.
+    public static func summary(_ all: [Finding]) -> String {
+        func n(_ k: Finding.Kind) -> Int { all.filter { $0.kind == k }.count }
+        let m = n(.mistake), l = n(.look), k = n(.know)
+        if m + l + k == 0 { return "Nothing found by these checks" }
+        return [m > 0 ? "\(m) mistake\(m == 1 ? "" : "s")" : "", l > 0 ? "\(l) to look at" : "", k > 0 ? "\(k) to know" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
     private static func quoted(_ c: Circuit) -> String { c.name.isEmpty ? "one without a name" : "“\(c.name)”" }
     private static func lowered(_ s: String) -> String { s.prefix(1).lowercased() + s.dropFirst() }

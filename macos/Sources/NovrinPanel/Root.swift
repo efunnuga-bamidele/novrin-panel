@@ -228,11 +228,11 @@ private struct Inspector: View {
         VStack(spacing: 12) {
             HStack(spacing: 2) {
                 ForEach(PanelModel.Tab.allCases, id: \.self) { t in
-                    let on = model.tab == t, n = model.mistakes + model.looks
+                    let on = model.tab == t, m = model.mistakes + model.looks, n = m > 0 ? m : model.notes
                     Button { model.tab = t } label: {
                         HStack(spacing: 4) {
                             Text(t.rawValue).font(.system(size: 12, weight: on ? .semibold : .regular)).fixedSize()
-                            if t == .checks, n > 0 { Text("\(n)").font(.system(size: 10, weight: .bold)).foregroundStyle(.black).padding(.horizontal, 5).padding(.vertical, 1).background(model.mistakes > 0 ? Color(hex: 0xFF9C8C) : Tone.warning, in: .capsule) }
+                            if t == .checks, n > 0 { Text("\(n)").font(.system(size: 10, weight: .bold)).foregroundStyle(.black).padding(.horizontal, 5).padding(.vertical, 1).background(model.mistakes > 0 ? Color(hex: 0xFF9C8C) : m > 0 ? Tone.warning : Color(white: 0.8), in: .capsule) }
                         }
                         .frame(maxWidth: .infinity).frame(height: 28).background(.white.opacity(on ? 0.24 : 0), in: .rect(cornerRadius: 8)).contentShape(Rectangle())
                     }
@@ -385,9 +385,9 @@ private struct ChecksView: View {
     let model: PanelModel
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            let m = model.mistakes, l = model.looks, empty = model.project.devices.isEmpty && model.project.circuits.isEmpty
+            let empty = model.project.devices.isEmpty && model.project.circuits.isEmpty
             HStack(spacing: 7) {
-                Text(!model.isChecked ? "Checking…" : empty ? "Nothing to check yet" : m + l == 0 ? "Nothing found by these checks" : [m > 0 ? "\(m) mistake\(m == 1 ? "" : "s")" : "", l > 0 ? "\(l) to look at" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(size: 16, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                Text(!model.isChecked ? "Checking…" : empty ? "Nothing to check yet" : Checks.summary(model.findings)).font(.system(size: 16, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 if !model.isChecked { ProgressView().controlSize(.mini) }
             }
             ScrollView {

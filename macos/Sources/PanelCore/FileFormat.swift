@@ -26,8 +26,8 @@ public enum FileFormat {
         mutating func raw(_ key: String, _ s: String) { fields.append("\(quote(key)): \(s)") }
         var text: String { "{" + fields.joined(separator: ", ") + "}" }
     }
-    /// The shortest text that gives the same number again.
-    static func number(_ d: Double) -> String { d == d.rounded() && abs(d) < 1e15 ? String(Int(d)) : "\(d)" }
+    /// 15 digits: the JSON reader of macOS changes some numbers with 16 or 17, and then the check before saving would fail.
+    static func number(_ d: Double) -> String { d == d.rounded() && abs(d) < 1e15 ? String(Int(d)) : String(format: "%.15g", d) }
 
     public static func write(_ p: Project) -> Data {
         var title = Line(), supply = Line(), board = Line(), labels = Line()

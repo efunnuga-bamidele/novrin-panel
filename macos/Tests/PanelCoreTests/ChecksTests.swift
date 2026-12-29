@@ -42,6 +42,36 @@ struct ChecksTests {
         #expect(after { $0.circuits[0].name = String(repeating: "Sockets in the living room ", count: 5) } == [.longText])
         #expect(after { $0.board.rows = 1; $0.board.modules = 5 } == [.full])
     }
+    @Test func whatWasNotComparedIsSaid() {
+        var p = whole()
+        #expect(Checks.summary(Checks.run(p)) == "Nothing found by these checks")
+        p.setAllowed("2.5 mm²", nil)
+        #expect(Checks.summary(Checks.run(p)) == "1 to know")
+        p = whole(); p.circuits[0].cable = nil; p.circuits[0].allowed = 10
+        #expect(rules(p) == [.cableTooSmall, .noCable], "a typed value counts without a size")
+        // A supply of 100 A is in no sum: said for the RCD and for the main switch
+        p = whole()
+        put(&p, "Inverter", Load(100, .A)); p.circuits[1].role = .supply; p.circuits[1].rcd = p.circuits[0].rcd
+        #expect(rules(p).filter { $0 == .notSummed }.count == 2)
+    }
+    @Test func threePolesWithOnePhaseAreNoticed() {
+        var p = Project()
+        put(&p, "Machine", Load(11000), on: [.l1, .l2, .l3], poles: 3)
+        #expect(!rules(p).contains(.morePoles))
+        #expect(p.change(system: .one).contains("1 circuit had another phase") && rules(p).contains(.morePoles))
+        #expect(p.change(system: .three).contains("Choose the phase of 1 circuit") && p.circuits[0].lines == [] && rules(p).contains(.noPhase))
+        p.circuits[0].lines = .l1
+        #expect(rules(p).contains(.morePoles))
+    }
+    @Test func cutWarningsAndTinyNumbersAreSaid() {
+        var p = whole()
+        p.labels.warnings = [String(repeating: "Danger of death. ", count: 17)]
+        #expect(rules(p) == [])
+        p.labels.warningWidth = 40; p.labels.warningHeight = 20
+        #expect(rules(p) == [.longText])
+        p = whole(); p.circuits[0].number = String(repeating: "8", count: 40)
+        #expect(rules(p) == [.longText])
+    }
     @Test func numbersUsedTwice() {
         var p = whole()
         put(&p, "Other", Load(1))
@@ -81,6 +111,8 @@ struct ChecksTests {
     @Test func moreThanOneSupply() {
         var p = whole()
         put(&p, "Inverter", nil); p.circuits[1].role = .supply
+        #expect(rules(p).contains(.noWarning))
+        p.labels.warnings = ["Electricity supply"]
         #expect(rules(p).contains(.noWarning))
         p.labels.warnings = [Labels.proposals[2]]
         #expect(!rules(p).contains(.noWarning))

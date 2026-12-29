@@ -240,8 +240,8 @@ import PDFKit
         // The text of the ruler page must be as wide on the printed page as in the PDF
         func width(_ p: PDFDocument?) -> Double? { p?.findString("Measure on the paper", withOptions: []).first.flatMap { s in s.pages.first.map { p in let b = s.bounds(for: p); return max(b.width, b.height) } } }
         let a = width(pdf), b = width(printed)
-        say("and labels in their true size", a != nil && b != nil && abs(a! - b!) < 0.02 * a!)
-        if a == nil || b == nil || abs(a! - b!) >= 0.02 * a! { print("     ", a as Any, b as Any) }
+        say("and labels in their true size", a != nil && b != nil && abs(a! - b!) < 0.002 * a!)
+        if a == nil || b == nil || abs(a! - b!) >= 0.002 * a! { print("     ", a as Any, b as Any) }
         e.ask = { _ in .alertThirdButtonReturn }
         e.window.performClose(nil)
         await expect("a window that nobody changed closes") { app.documents.count == 1 }

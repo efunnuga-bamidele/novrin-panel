@@ -16,7 +16,15 @@ public struct Project: Equatable, Sendable {
     public func circuit(_ id: Int?) -> Circuit? { id.flatMap { id in circuits.first { $0.id == id } } }
     /// The circuit behind this breaker.
     public func circuit(behind device: Int?) -> Circuit? { device.flatMap { id in circuits.first { $0.breaker == id } } }
-    public var nextID: Int { max(devices.map(\.id).max() ?? 0, circuits.map(\.id).max() ?? 0) + 1 }
+    static let largestID = 1_000_000_000
+    public var nextID: Int {
+        let most = max(devices.map(\.id).max() ?? 0, circuits.map(\.id).max() ?? 0)
+        if most < Self.largestID { return most + 1 }
+        let used = Set(devices.map(\.id) + circuits.map(\.id))
+        return (1...).first { !used.contains($0) }!
+    }
+    /// A bare number for a cable is AWG.
+    public var usesGauge: Bool { board.kind == .spaces || supply.system == .two }
 }
 
 public struct TitleBlock: Equatable, Sendable {

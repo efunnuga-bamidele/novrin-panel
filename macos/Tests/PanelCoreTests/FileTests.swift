@@ -3,11 +3,31 @@ import Testing
 @testable import PanelCore
 
 struct FileTests {
+    /// A number that changes on the way would make saving fail.
+    @Test func everyNumberComesBack() throws {
+        var g = Seeded(3)
+        for _ in 0..<40 {
+            var p = Template.house.project
+            for i in p.circuits.indices {
+                p.circuits[i].load = Load(Double.random(in: 0...1, using: &g) * pow(10, Double(Int.random(in: -9...7, using: &g))), .W)
+                p.circuits[i].powerFactor = Double.random(in: 0.01...1, using: &g); p.circuits[i].diversity = Double.random(in: 0.01...1, using: &g); p.circuits[i].allowed = Double.random(in: 0.1...10_000, using: &g)
+            }
+            p.supply.lineToNeutral = Double.random(in: 1...2000, using: &g); p.labels.moduleWidth = Double.random(in: 17...18.5, using: &g)
+            let data = FileFormat.write(p), again = try FileFormat.read(data)
+            #expect(p.problem == nil && FileFormat.write(again) == data && FileFormat.same(again, p))
+            for (a, b) in zip(p.circuits, again.circuits) { #expect(abs(a.load!.value - b.load!.value) <= 1e-14 * a.load!.value && abs(a.allowed! - b.allowed!) <= 1e-14 * a.allowed!) }
+        }
+    }
+    @Test func theLargestIdLeavesRoomForMore() {
+        var p = Project()
+        p.add(Device(id: 1_000_000_000, kind: .breaker, poles: 1, width: 2)); p.add(p.newDevice(.breaker))
+        #expect(p.problem == nil && p.devices.count == 2)
+    }
     @Test func roundTrip() throws {
         for t in Template.allCases {
             var p = t.project
             p.circuits.append(Circuit(id: p.nextID))
-            p.circuits[0].notes = "two\nlines “x” \\ 👩‍🔧"; p.circuits[0].powerFactor = 0.95; p.circuits[0].diversity = 0.1 + 0.2; p.circuits[0].allowed = 1 / 3.0; p.titleBlock.title = "Ä \"q\""
+            p.circuits[0].notes = "two\nlines “x” \\ 👩‍🔧"; p.circuits[0].powerFactor = 0.95; p.circuits[0].diversity = 0.3; p.circuits[0].allowed = 0.333333333333333; p.titleBlock.title = "Ä \"q\""
             p.setAllowed("2.5 mm²", 21); p.setAllowed("12 AWG", 20.5)
             let data = FileFormat.write(p)
             #expect(try FileFormat.read(data) == p && FileFormat.write(FileFormat.read(data)) == data)

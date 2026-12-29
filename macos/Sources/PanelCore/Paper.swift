@@ -247,6 +247,6 @@ public enum Paper {
         // A flash
         func q(_ a: Double, _ b: Double) -> CGPoint { CGPoint(x: x + a * s, y: y + b * h) }
         c.addLines(between: [q(0.56, 0.3), q(0.4, 0.64), q(0.5, 0.62), q(0.44, 0.9), q(0.62, 0.54), q(0.52, 0.56)]); c.closePath(); c.fillPath()
-        Letters.draw(text, in: c, box: CGRect(x: x + s + 4, y: r.minY + 3, width: r.width - s - 12, height: r.height - 6), largest: 8, smallest: 1.6, side: .left, bold: true, colour: ink)
+        Letters.draw(text, in: c, box: Labels.warningBox(r), largest: Labels.warningSizes.largest, smallest: Labels.warningSizes.smallest, side: .left, bold: true, colour: ink)
     }
 }

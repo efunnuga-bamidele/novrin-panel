@@ -6,7 +6,7 @@ struct Cell: Hashable { let row, at: Int }
 extension Project {
     /// How much room it takes: half modules on a rail, spaces in an American board.
     public func size(_ d: Device) -> Int {
-        board.kind == .rail ? d.width : d.kind.isAsWideAsItsPoles ? d.poles : (d.width + 1) / 2
+        board.kind == .rail ? d.width : d.kind.isAsWideAsItsPoles ? d.poles : d.kind == .own ? max(d.poles, (d.width + 1) / 2) : (d.width + 1) / 2
     }
     /// The cells it takes there; nil when it does not fit inside the board.
     func cells(_ d: Device, at place: Place) -> [Cell]? {
@@ -116,7 +116,7 @@ extension Project {
         if used.isEmpty { return supply.system == .one && d.poles == 1 ? .l1 : [] }
         let all = used.reduce(into: Lines()) { $0.formUnion($1) }
         // Two poles on one line make no circuit
-        return all.count == used.count ? all : []
+        return used.count == d.poles && all.count == used.count ? all : []
     }
     /// `Circuit 4, Kitchen`
     public func title(_ c: Circuit) -> String {

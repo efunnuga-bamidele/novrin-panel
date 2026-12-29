@@ -72,7 +72,31 @@ struct SumsTests {
         #expect(Sums(p).withoutPhase.count == 1 && p.number(p.circuits[0]).isEmpty && rules(p).contains(.notPlaced))
     }
 
+    @Test func anOwnDeviceTakesASpaceForEachPole() {
+        var p = Template.american.project
+        p.supply.system = .three; p.supply.lineToNeutral = 120; p.supply.lineToLine = 208; p.supply.powerFactor = 1
+        let d = p.newDevice(.own, poles: 3, width: 4)
+        p.add(d)
+        var c = Circuit(id: p.nextID); c.breaker = d.id; c.load = Load(10_000); p.circuits.append(c)
+        // 10000 / (√3 · 208) = 27.757
+        #expect(p.problem == nil && p.spaces(p.devices[0]).count == 3 && Sums(p).lines.allSatisfy { near($0.connectedAmps, 27.757, 0.001) })
+    }
+
     // MARK: Spreading
+
+    @Test func spreadingOverloadsNoRCD() {
+        for american in [false, true] {
+            var p = american ? Template.american.project : Project()
+            p.supply.system = .three; p.supply.diversity = 1
+            var r = p.newDevice(.rcd, poles: 4); r.rating = 25; p.add(r, at: american ? .space(p.board.spaces - 7) : nil)
+            for (n, amps, line) in [("c1", 20.0, 0), ("c2", 20, 1), ("c3", 25, 1), ("c4", 40, 2)] {
+                put(&p, n, Load(amps, .A), on: Lines.single[line], space: american ? 1 + line * 2 + (n == "c3" ? 1 : 0) : nil)
+                if n < "c3" { p.circuits[p.circuits.count - 1].rcd = r.id }
+            }
+            #expect(p.problem == nil && !rules(p).contains(.rcdOverload))
+            if let b = Balance(p) { #expect(!rules(b.result).contains(.rcdOverload), "\(american)") }
+        }
+    }
 
     @Test func spreadsCircuits() throws {
         var p = Project()

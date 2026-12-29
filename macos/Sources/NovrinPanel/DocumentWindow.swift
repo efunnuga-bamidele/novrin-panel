@@ -119,6 +119,7 @@ import UniformTypeIdentifiers
         guard let pages = PDFDocument(data: data(.pdf)), let first = pages.page(at: 0)?.bounds(for: .mediaBox).size else { return nil }
         let info = info.copy() as! NSPrintInfo
         info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
+        info.scalingFactor = 1
         // Upright paper; lying pages are turned
         info.orientation = .portrait
         info.paperSize = NSSize(width: min(first.width, first.height), height: max(first.width, first.height))

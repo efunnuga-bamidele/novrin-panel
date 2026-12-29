@@ -177,7 +177,7 @@ struct LoadsPage: View {
             let open = Set(p.circuits.compactMap(\.cable)).subtracting(p.cables.map(\.size)).sorted { $0.compare($1, options: .numeric) == .orderedAscending }
             if !open.isEmpty { Hint("Without a value: " + open.map { CableSize.shown($0) }.joined(separator: ", ")) }
             HStack(alignment: .bottom, spacing: 8) {
-                ValueEntry(title: "Cable size", value: size, hint: open.first.map { CableSize.shown($0) } ?? "", show: { CableSize.shown($0) }, read: { CableSize.read($0, american: p.supply.system == .two) }, set: { size = $0 }).frame(width: 110)
+                ValueEntry(title: "Cable size", value: size, hint: open.first.map { CableSize.shown($0) } ?? "", show: { CableSize.shown($0) }, read: { CableSize.read($0, american: p.usesGauge) }, set: { size = $0 }).frame(width: 110)
                 ValueEntry("Allowed", amps, in: 0.1...10_000, unit: "A") { amps = $0 }.frame(width: 100)
                 Button("Add") { if let size, let amps { model.edit("Add cable size") { $0.setAllowed(size, amps) }; self.size = nil; self.amps = nil; round += 1 } }.buttonStyle(PaperButton()).disabled(size == nil || amps == nil)
             }

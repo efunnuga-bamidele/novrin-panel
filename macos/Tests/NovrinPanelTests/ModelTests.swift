@@ -50,6 +50,19 @@ import Testing
         #expect(m.pickedCircuit == c.id && m.device?.kind == .breaker && m.project.circuits.count == Template.house.project.circuits.count)
     }
 
+    @Test func typingANumberCountsFromBefore() {
+        let m = PanelModel(Template.house.project), before = m.project
+        func modules(_ n: Int) { m.perform("Modules", key: "modules") { p -> String in p.change(board: { $0.modules = n }) } }
+        modules(2)
+        #expect(!m.tray.isEmpty)
+        modules(24)
+        #expect(m.project.devices == before.devices && m.project.board.modules == 24 && m.said.isEmpty)
+        modules(1); modules(12)
+        #expect(m.said.contains("new place"))
+        m.undo()
+        #expect(m.project == before)
+    }
+
     // MARK: Dragging
 
     @Test func draggingNeverOverlapsAndCanBeStopped() {
@@ -133,10 +146,12 @@ import Testing
 
     @Test func printedLabelsAreNeverScaled() throws {
         let d = DocumentWindow(PanelModel(Demo.house()), Keeper(PanelModel(Project()), recovery: nil))
-        for (kind, scaled) in [(PaperKind.all, false), (.strips, false), (.warnings, false)] {
+        let odd = NSPrintInfo()
+        odd.scalingFactor = 0.9
+        for kind in [PaperKind.all, .strips, .warnings] {
             d.model.paperKind = kind
-            let op = try #require(d.printing())
-            #expect(op.printInfo.scalingFactor == 1 && !scaled && op.printInfo.leftMargin == 0)
+            let op = try #require(d.printing(odd))
+            #expect(op.printInfo.scalingFactor == 1 && op.printInfo.leftMargin == 0)
         }
     }
 
@@ -181,6 +196,13 @@ import Testing
         #expect(try Store.load(file).0.titleBlock.title == "new")
         // Saving right after a save by itself is no conflict
         for i in 0..<5 { m.edit("x") { $0.titleBlock.title = "\(i)" }; try await Task.sleep(for: .milliseconds(50)); #expect(k.saveNow(), "\(k.problem?.text ?? "")") }
+    }
+    @Test func aDeletedFileIsNoticedWhenClosing() throws {
+        let f = Folder(), m = PanelModel(Project()), k = Keeper(m, recovery: nil), file = f.url.appendingPathComponent("a.npanel")
+        m.edit("x") { $0.titleBlock.title = "mine" }
+        #expect(k.save(as: file) && k.saveNow())
+        try FileManager.default.removeItem(at: file)
+        #expect(!k.saveNow() && k.hasUnsaved && k.problem?.kind == .gone)
     }
     @Test func readingAgainCanBeUndone() throws {
         let f = Folder(), m = PanelModel(Project()), k = Keeper(m, recovery: nil), file = f.url.appendingPathComponent("a.npanel")

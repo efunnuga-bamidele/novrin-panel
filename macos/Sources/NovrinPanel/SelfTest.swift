@@ -76,6 +76,8 @@ import PDFKit
         w.setFrameAutosaveName("")
         w.setContentSize(NSSize(width: 1360, height: 850))
         w.alphaValue = 0
+        // The real mouse passes over it while somebody works on this Mac
+        w.ignoresMouseEvents = true
         w.orderFrontRegardless()
         w.makeKey()
         await rest(0.4)
@@ -157,6 +159,32 @@ import PDFKit
         await focus("Rating"); await write("16")
         await focus("Cable size"); await write("2.5")
         say("rating and cable size", named("F1").rating == 16 && m.project.circuit(first)?.cable == "2.5 mm²")
+        // Return can come before the window was drawn again, as on a busy Mac: the keys then follow each other without a pause
+        func atOnce(_ all: [String], return end: Bool = true) async {
+            guard let v = w.firstResponder as? NSTextView else { return say("a field is being typed in", false) }
+            for s in all { v.selectAll(nil); v.insertText(s, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            if end { NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!) }
+            await rest(0.3)
+        }
+        func shown() -> String { (w.firstResponder as? NSTextView)?.string ?? "" }
+        await focus("Rating"); await atOnce(["20"])
+        say("a new rating stays when Return follows at once", named("F1").rating == 20)
+        say("and the field shows it", shown() == "20")
+        await focus("Rating"); await atOnce(["10", "25", "16"])
+        say("the last of several quick ones counts", named("F1").rating == 16 && shown() == "16")
+        await focus("Rating"); await atOnce(["32"], return: false); await atOnce(["16"])
+        say("and so does the old one, typed again", named("F1").rating == 16)
+        await focus("Rating"); await atOnce(["nonsense"])
+        say("what cannot be read leaves the rating as it was", named("F1").rating == 16 && shown() == "16")
+        await focus("Load"); await atOnce(["2 kW"])
+        say("a new load stays as well", m.project.circuit(first)?.load == Load(2000))
+        await focus("Load"); await atOnce(["3.5 kW"])
+        say("and the one before, typed again", m.project.circuit(first)?.load == Load(3500))
+        // The first one is in the library: the width of an own device, which is not in the board yet
+        let before = m.project
+        await focus("Width"); await atOnce(["12"])
+        say("the width for an own device stays", shown() == "12" && m.project == before)
+        await atOnce(["2"])
         await expect("the check runs by itself: no phase yet") { m.isChecked && m.findings.contains { $0.rule == .noPhase && $0.target == .circuit(first) } }
         m.change(first, "Phase", circuit: { $0.lines = .l1 })
         // 3500 W / (230 V × 0.8) = 19.02 A

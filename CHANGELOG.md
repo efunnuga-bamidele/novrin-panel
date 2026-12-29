@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- A new value, such as a rating or a load, stays when Return follows at once. Before, the old value could come back, above all on a busy Mac.
+
 ## 0.1.0
 
 First version, for Macs with Apple silicon and macOS 14 or later. It plans and labels only; its checks do not prove that a board is safe or meets local rules.
